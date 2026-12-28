@@ -19,20 +19,35 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Auto-extract project ZIP if uploaded as ZIP
+        run: |
+          if [ ! -f "settings.gradle" ]; then
+            if [ -f "XtremeRemote_AppOnly.zip" ]; then
+              unzip -o XtremeRemote_AppOnly.zip -d .
+            elif [ -f "XtremeRemote_APK_Project.zip" ]; then
+              unzip -o XtremeRemote_APK_Project.zip -d .
+            fi
+          fi
+          ls -la
+
+      - name: Accept Android SDK Licenses
+        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Setup Gradle 8.5
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Locate project and Build Debug APK
+        run: |
+          PROJECT_DIR=$(dirname "$(find . -maxdepth 3 -name 'settings.gradle' | head -n 1)")
+          echo "Building Android project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: XTREME-Remote-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
           retention-days: 30
